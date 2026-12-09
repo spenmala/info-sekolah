@@ -16,9 +16,10 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
       manifest: {
-        name: 'Info SMPN 05 Lumajang',
-        short_name: 'spenmala',
-        description: 'Papan Informasi Harian, jadwal masuk, jam pulang, dan kegiatan SMP Negeri 05 Lumajang.',
+        name: 'SMP NEGERI 05 LUMAJANG',
+        short_name: 'SPENMALA',
+        description:
+          'Papan Informasi Harian, jadwal masuk, jam pulang, dan kegiatan SMP Negeri 05 Lumajang.',
         theme_color: '#0f766e',
         background_color: '#ffffff',
         display: 'standalone',
