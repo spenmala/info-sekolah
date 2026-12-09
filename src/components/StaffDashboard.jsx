@@ -13,6 +13,47 @@ const INITIAL_INFO_FORM = (defaultDate) => ({
   is_pinned: false,
 });
 
+function formatDateIndo(isoDate) {
+  if (!isoDate) return '-';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d));
+}
+
+function buildWhatsAppText(item) {
+  const appUrl = `${window.location.origin}${window.location.pathname}`;
+  const tanggal = formatDateIndo(item.target_date);
+  const kategori = String(item.category || 'umum').toUpperCase();
+
+  let statusLine = '';
+  if (item.is_holiday) {
+    statusLine = '\n*Status:* HARI LIBUR / TIDAK ADA KBM';
+  } else if (item.is_daring) {
+    statusLine = '\n*Status:* PEMBELAJARAN DARING (Belajar dari Rumah)';
+  } else if (item.override_jam_masuk || item.override_jam_pulang) {
+    const masuk = item.override_jam_masuk ? item.override_jam_masuk.slice(0, 5) : 'Jadwal rutin';
+    const pulang = item.override_jam_pulang ? item.override_jam_pulang.slice(0, 5) : 'Jadwal rutin';
+    statusLine = `\n*Jadwal Khusus:* Masuk ${masuk} - Pulang ${pulang} WIB`;
+  }
+
+  return [
+    `*INFO HARIAN SMP NEGERI 05 LUMAJANG [${kategori}]*`,
+    `Hari/Tanggal: ${tanggal}${statusLine}`,
+    '',
+    `*${item.title}*`,
+    item.content,
+    '',
+    `Disampaikan oleh: ${item.author_name} (${item.author_bidang})`,
+    '',
+    `Cek jadwal & info lengkap di aplikasi:`,
+    appUrl,
+  ].join('\n');
+}
+
 export default function StaffDashboard({
   staffProfile,
   selectedDateStr,
@@ -23,6 +64,7 @@ export default function StaffDashboard({
   const isAdmin = staffProfile.role === 'admin';
   const [activeTab, setActiveTab] = useState('info'); // 'info' | 'schedules' | 'users'
   const [notice, setNotice] = useState({ type: '', text: '' });
+  const [lastSavedInfo, setLastSavedInfo] = useState(null);
 
   // --- STATE TAB 1: KELOLA INFO HARIAN ---
   const [infoForm, setInfoForm] = useState(() => INITIAL_INFO_FORM(selectedDateStr));
@@ -46,6 +88,22 @@ export default function StaffDashboard({
   const showNotice = (type, text) => {
     setNotice({ type, text });
     setTimeout(() => setNotice({ type: '', text: '' }), 4500);
+  };
+
+  const handleShareWhatsApp = (item) => {
+    const text = buildWhatsAppText(item);
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyWhatsApp = async (item) => {
+    const text = buildWhatsAppText(item);
+    try {
+      await navigator.clipboard.writeText(text);
+      showNotice('success', 'Format pesan WhatsApp disalin. Tinggal tempel (paste) di grup WA.');
+    } catch {
+      showNotice('error', 'Browser tidak mengizinkan salin otomatis. Gunakan tombol Bagikan WA.');
+    }
   };
 
   const fetchRecentInfos = async () => {
@@ -132,6 +190,11 @@ export default function StaffDashboard({
       return;
     }
 
+    setLastSavedInfo({
+      ...payload,
+      author_name: staffProfile.nama,
+      author_bidang: staffProfile.bidang,
+    });
     showNotice(
       'success',
       infoForm.id ? 'Pengumuman berhasil diperbarui.' : 'Pengumuman baru berhasil diterbitkan!'
@@ -302,6 +365,19 @@ export default function StaffDashboard({
               Keluar
             </button>
           </div>
+          <div className="flex items-center gap-3">
+            <img
+              src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
+              alt="Logo SMP Negeri 05 Lumajang"
+              className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
+            />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">
+                Panel {staffProfile.role} • {staffProfile.bidang}
+              </p>
+              <h1 className="text-base font-bold text-slate-900">{staffProfile.nama}</h1>
+            </div>
+          </div>
         </div>
 
         {/* Navigasi Tab */}
@@ -309,11 +385,10 @@ export default function StaffDashboard({
           <button
             type="button"
             onClick={() => setActiveTab('info')}
-            className={`border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
-              activeTab === 'info'
+            className={`border-b-2 px-4 py-2.5 text-xs font-semibold transition ${activeTab === 'info'
                 ? 'border-teal-600 text-teal-700'
                 : 'border-transparent text-slate-500 hover:text-slate-700'
-            }`}
+              }`}
           >
             Info Harian
           </button>
@@ -322,22 +397,20 @@ export default function StaffDashboard({
               <button
                 type="button"
                 onClick={() => setActiveTab('schedules')}
-                className={`border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
-                  activeTab === 'schedules'
+                className={`border-b-2 px-4 py-2.5 text-xs font-semibold transition ${activeTab === 'schedules'
                     ? 'border-teal-600 text-teal-700'
                     : 'border-transparent text-slate-500 hover:text-slate-700'
-                }`}
+                  }`}
               >
                 Jadwal Rutin
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('users')}
-                className={`border-b-2 px-4 py-2.5 text-xs font-semibold transition ${
-                  activeTab === 'users'
+                className={`border-b-2 px-4 py-2.5 text-xs font-semibold transition ${activeTab === 'users'
                     ? 'border-teal-600 text-teal-700'
                     : 'border-transparent text-slate-500 hover:text-slate-700'
-                }`}
+                  }`}
               >
                 Kelola Guru/Pembina
               </button>
@@ -350,13 +423,48 @@ export default function StaffDashboard({
         {/* Notifikasi Status */}
         {notice.text && (
           <div
-            className={`rounded-xl border px-4 py-3 text-xs font-medium ${
-              notice.type === 'error'
+            className={`rounded-xl border px-4 py-3 text-xs font-medium ${notice.type === 'error'
                 ? 'border-rose-200 bg-rose-50 text-rose-700'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            }`}
+              }`}
           >
             {notice.text}
+          </div>
+        )}
+
+        {/* Kotak Cepat Bagikan ke WhatsApp setelah simpan pengumuman */}
+        {lastSavedInfo && activeTab === 'info' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-emerald-900">
+                Siap dibagikan ke Grup WhatsApp:
+              </p>
+              <p className="truncate text-xs text-emerald-800">{lastSavedInfo.title}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleShareWhatsApp(lastSavedInfo)}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+              >
+                Kirim ke WA
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopyWhatsApp(lastSavedInfo)}
+                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              >
+                Salin Teks
+              </button>
+              <button
+                type="button"
+                onClick={() => setLastSavedInfo(null)}
+                aria-label="Tutup banner bagikan"
+                className="rounded-lg px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+              >
+                ✕
+              </button>
+            </div>
           </div>
         )}
 
@@ -566,24 +674,40 @@ export default function StaffDashboard({
                           <h4 className="mt-1.5 text-sm font-bold text-slate-900">{item.title}</h4>
                         </div>
 
-                        {canModify && (
-                          <div className="flex gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleEditInfo(item)}
-                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteInfo(item.id, item.title)}
-                              className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                            >
-                              Hapus
-                            </button>
-                          </div>
-                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleShareWhatsApp(item)}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                          >
+                            Bagikan WA
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyWhatsApp(item)}
+                            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                          >
+                            Salin
+                          </button>
+                          {canModify && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleEditInfo(item)}
+                                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteInfo(item.id, item.title)}
+                                className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                              >
+                                Hapus
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
                       <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">{item.content}</p>
                       <p className="mt-2 text-[11px] text-slate-400">

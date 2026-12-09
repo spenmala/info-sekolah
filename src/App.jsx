@@ -3,6 +3,7 @@ import { supabase } from './lib/supabase';
 import NotificationButton from './components/NotificationButton';
 import IOSInstallBanner from './components/IOSInstallBanner';
 import StaffDashboard from './components/StaffDashboard';
+import InstallAppButton from './components/InstallAppButton';
 
 const CATEGORIES = [
   { id: 'semua', label: 'Semua' },
@@ -127,7 +128,7 @@ export default function App() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-       redirectTo: `${window.location.origin}${window.location.pathname}`,
+        redirectTo: `${window.location.origin}${window.location.pathname}`,
       },
     });
     if (error) {
@@ -191,55 +192,55 @@ export default function App() {
   };
 
   const activeSchedule = useMemo(() => {
-  const base = defaultSchedules[selectedDate.getDay()];
-  const holidayItem = dailyInfos.find((item) => item.is_holiday);
-  const daringItem = dailyInfos.find((item) => item.is_daring);
-  const overrideItem = dailyInfos.find(
-    (item) => item.override_jam_masuk || item.override_jam_pulang
-  );
+    const base = defaultSchedules[selectedDate.getDay()];
+    const holidayItem = dailyInfos.find((item) => item.is_holiday);
+    const daringItem = dailyInfos.find((item) => item.is_daring);
+    const overrideItem = dailyInfos.find(
+      (item) => item.override_jam_masuk || item.override_jam_pulang
+    );
 
-  if (holidayItem) {
+    if (holidayItem) {
+      return {
+        isHoliday: true,
+        isDaring: false,
+        isOverridden: true,
+        jamMasuk: null,
+        jamPulang: null,
+        keterangan: holidayItem.title,
+      };
+    }
+
+    if (daringItem) {
+      return {
+        isHoliday: false,
+        isDaring: true,
+        isOverridden: true,
+        jamMasuk: null,
+        jamPulang: null,
+        keterangan: daringItem.title,
+      };
+    }
+
+    if (overrideItem) {
+      return {
+        isHoliday: false,
+        isDaring: false,
+        isOverridden: true,
+        jamMasuk: overrideItem.override_jam_masuk || base?.jam_masuk,
+        jamPulang: overrideItem.override_jam_pulang || base?.jam_pulang,
+        keterangan: overrideItem.title,
+      };
+    }
+
     return {
-      isHoliday: true,
+      isHoliday: base ? !base.is_school_day : false,
       isDaring: false,
-      isOverridden: true,
-      jamMasuk: null,
-      jamPulang: null,
-      keterangan: holidayItem.title,
+      isOverridden: false,
+      jamMasuk: base?.jam_masuk || null,
+      jamPulang: base?.jam_pulang || null,
+      keterangan: base?.keterangan || 'Jadwal KBM Normal',
     };
-  }
-
-  if (daringItem) {
-    return {
-      isHoliday: false,
-      isDaring: true,
-      isOverridden: true,
-      jamMasuk: null,
-      jamPulang: null,
-      keterangan: daringItem.title,
-    };
-  }
-
-  if (overrideItem) {
-    return {
-      isHoliday: false,
-      isDaring: false,
-      isOverridden: true,
-      jamMasuk: overrideItem.override_jam_masuk || base?.jam_masuk,
-      jamPulang: overrideItem.override_jam_pulang || base?.jam_pulang,
-      keterangan: overrideItem.title,
-    };
-  }
-
-  return {
-    isHoliday: base ? !base.is_school_day : false,
-    isDaring: false,
-    isOverridden: false,
-    jamMasuk: base?.jam_masuk || null,
-    jamPulang: base?.jam_pulang || null,
-    keterangan: base?.keterangan || 'Jadwal KBM Normal',
-  };
-}, [defaultSchedules, dailyInfos, selectedDate]);
+  }, [defaultSchedules, dailyInfos, selectedDate]);
 
   const filteredInfos = useMemo(() => {
     if (selectedCategory === 'semua') return dailyInfos;
@@ -268,21 +269,31 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 pb-20 text-slate-900">
       {/* Header */}
+      {/* Header */}
       <header className="bg-teal-700 text-white shadow-sm">
         <div className="mx-auto max-w-2xl px-4 py-5">
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-teal-100">
-                Papan Informasi Harian
-              </p>
-              <h1 className="text-xl font-bold">Info Harian Sekolah</h1>
+            <div className="flex min-w-0 items-center gap-3">
+              <img
+                src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
+                alt="Logo SMP Negeri 05 Lumajang"
+                className="h-11 w-11 shrink-0 rounded-xl bg-white/95 object-contain p-1 shadow-sm"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-teal-100">
+                  Papan Informasi Harian
+                </p>
+                <h1 className="text-[15px] font-bold leading-snug sm:text-xl">
+                  SMP NEGERI 05 LUMAJANG
+                </h1>
+              </div>
             </div>
 
             {staffProfile ? (
               <button
                 type="button"
                 onClick={() => setShowDashboard(true)}
-                className="rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-teal-800 shadow-sm hover:bg-teal-50"
+                className="shrink-0 rounded-xl bg-white px-3 py-2 text-xs font-bold text-teal-800 shadow-sm hover:bg-teal-50"
               >
                 Dashboard ({staffProfile.role})
               </button>
@@ -291,15 +302,16 @@ export default function App() {
                 type="button"
                 onClick={handleGoogleLogin}
                 disabled={authLoading}
-                className="rounded-xl border border-teal-400/60 bg-teal-800/70 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                className="shrink-0 rounded-xl border border-teal-400/60 bg-teal-800/70 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
               >
                 {authLoading ? 'Mengarahkan...' : 'Login Guru'}
               </button>
             )}
           </div>
 
-          <div className="mt-4">
+          <div className="mt-4 space-y-2.5">
             <NotificationButton />
+            <InstallAppButton />
           </div>
         </div>
       </header>
@@ -318,22 +330,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(new Date())}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedDateStr === todayStr
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${selectedDateStr === todayStr
                     ? 'bg-teal-600 text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
+                  }`}
               >
                 Hari Ini
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDate(addDays(new Date(), 1))}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedDateStr === tomorrowStr
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${selectedDateStr === tomorrowStr
                     ? 'bg-teal-600 text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
+                  }`}
               >
                 Besok
               </button>
@@ -375,11 +385,10 @@ export default function App() {
                   key={iso}
                   type="button"
                   onClick={() => setSelectedDate(d)}
-                  className={`flex min-w-[3.5rem] flex-col items-center rounded-xl border px-2 py-2 text-center transition ${
-                    isSelected
+                  className={`flex min-w-[3.5rem] flex-col items-center rounded-xl border px-2 py-2 text-center transition ${isSelected
                       ? 'border-teal-600 bg-teal-50 text-teal-800'
                       : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <span className="text-[11px] font-medium uppercase">{shortDay}</span>
                   <span className="text-base font-bold">{d.getDate()}</span>
@@ -389,67 +398,67 @@ export default function App() {
           </div>
         </section>
 
-       {/* Kartu Ringkasan Jadwal Masuk & Pulang */}
-<section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-  <div className="flex items-start justify-between gap-2">
-    <div>
-      <p className="text-xs font-medium text-slate-500">Jadwal Tanggal Dipilih</p>
-      <h2 className="text-base font-bold text-slate-900">
-        {formatFullDateID(selectedDate)}
-      </h2>
-    </div>
-    {activeSchedule.isDaring ? (
-      <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">
-        Pembelajaran Daring
-      </span>
-    ) : activeSchedule.isOverridden ? (
-      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-        Jadwal Khusus
-      </span>
-    ) : null}
-  </div>
+        {/* Kartu Ringkasan Jadwal Masuk & Pulang */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium text-slate-500">Jadwal Tanggal Dipilih</p>
+              <h2 className="text-base font-bold text-slate-900">
+                {formatFullDateID(selectedDate)}
+              </h2>
+            </div>
+            {activeSchedule.isDaring ? (
+              <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">
+                Pembelajaran Daring
+              </span>
+            ) : activeSchedule.isOverridden ? (
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+                Jadwal Khusus
+              </span>
+            ) : null}
+          </div>
 
-  {activeSchedule.isHoliday ? (
-    <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-center">
-      <p className="text-sm font-bold text-rose-700">Tidak Ada KBM / Hari Libur</p>
-      <p className="mt-0.5 text-xs text-rose-600">{activeSchedule.keterangan}</p>
-    </div>
-  ) : activeSchedule.isDaring ? (
-    <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-center">
-      <p className="text-sm font-bold text-indigo-900">
-        Pembelajaran Daring (Belajar dari Rumah)
-      </p>
-      <p className="mt-1 text-xs text-indigo-800">
-        Tidak ada jadwal berangkat dan pulang ke sekolah. Tugas dan arahan belajar disampaikan guru melalui grup WhatsApp.
-      </p>
-      <p className="mt-2 inline-block rounded-lg bg-white/80 px-3 py-1 text-xs font-semibold text-indigo-900">
-        {activeSchedule.keterangan}
-      </p>
-    </div>
-  ) : (
-    <>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-teal-100 bg-teal-50/70 p-3 text-center">
-          <p className="text-xs font-medium text-teal-700">Jam Masuk</p>
-          <p className="mt-1 text-2xl font-extrabold text-teal-900">
-            {formatTime(activeSchedule.jamMasuk)}
-          </p>
-          <p className="text-[11px] text-teal-700">WIB</p>
-        </div>
-        <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-3 text-center">
-          <p className="text-xs font-medium text-sky-700">Jam Pulang</p>
-          <p className="mt-1 text-2xl font-extrabold text-sky-900">
-            {formatTime(activeSchedule.jamPulang)}
-          </p>
-          <p className="text-[11px] text-sky-700">WIB</p>
-        </div>
-      </div>
-      <p className="mt-3 text-xs text-slate-600">
-        <strong>Keterangan:</strong> {activeSchedule.keterangan}
-      </p>
-    </>
-  )}
-</section>
+          {activeSchedule.isHoliday ? (
+            <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-center">
+              <p className="text-sm font-bold text-rose-700">Tidak Ada KBM / Hari Libur</p>
+              <p className="mt-0.5 text-xs text-rose-600">{activeSchedule.keterangan}</p>
+            </div>
+          ) : activeSchedule.isDaring ? (
+            <div className="mt-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-center">
+              <p className="text-sm font-bold text-indigo-900">
+                Pembelajaran Daring (Belajar dari Rumah)
+              </p>
+              <p className="mt-1 text-xs text-indigo-800">
+                Tidak ada jadwal berangkat dan pulang ke sekolah. Tugas dan arahan belajar disampaikan guru melalui grup WhatsApp.
+              </p>
+              <p className="mt-2 inline-block rounded-lg bg-white/80 px-3 py-1 text-xs font-semibold text-indigo-900">
+                {activeSchedule.keterangan}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-teal-100 bg-teal-50/70 p-3 text-center">
+                  <p className="text-xs font-medium text-teal-700">Jam Masuk</p>
+                  <p className="mt-1 text-2xl font-extrabold text-teal-900">
+                    {formatTime(activeSchedule.jamMasuk)}
+                  </p>
+                  <p className="text-[11px] text-teal-700">WIB</p>
+                </div>
+                <div className="rounded-xl border border-sky-100 bg-sky-50/70 p-3 text-center">
+                  <p className="text-xs font-medium text-sky-700">Jam Pulang</p>
+                  <p className="mt-1 text-2xl font-extrabold text-sky-900">
+                    {formatTime(activeSchedule.jamPulang)}
+                  </p>
+                  <p className="text-[11px] text-sky-700">WIB</p>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-slate-600">
+                <strong>Keterangan:</strong> {activeSchedule.keterangan}
+              </p>
+            </>
+          )}
+        </section>
 
         {/* Filter Kategori */}
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -458,11 +467,10 @@ export default function App() {
               key={cat.id}
               type="button"
               onClick={() => setSelectedCategory(cat.id)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                selectedCategory === cat.id
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${selectedCategory === cat.id
                   ? 'bg-slate-900 text-white'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-              }`}
+                }`}
             >
               {cat.label}
             </button>
@@ -498,9 +506,8 @@ export default function App() {
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
-                      CATEGORY_STYLES[info.category] || CATEGORY_STYLES.umum
-                    }`}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase ${CATEGORY_STYLES[info.category] || CATEGORY_STYLES.umum
+                      }`}
                   >
                     {info.category}
                   </span>
